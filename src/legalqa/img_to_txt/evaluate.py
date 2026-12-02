@@ -47,7 +47,10 @@ def main(argv=None):
         pass
     reranker = CrossEncoderReranker.load(a.reranker_model, a.device, a.reranker_batch_size, a.reranker_max_length)
     dense, reranked = rerank_dense_stage(questions, queries, dense_scores, candidates, reranker, a.chunk_shortlist_size, a.article_shortlist_size, a.chunks_per_article, max(10, a.top_k))
-    metrics = save_results(reranked, questions, reranked, a.output_dir, "img_to_txt", a.top_k)
+    metrics = {
+        "dense": save_results(dense, questions, dense, a.output_dir, "img_to_txt_dense", a.top_k),
+        "reranker": save_results(reranked, questions, reranked, a.output_dir, "img_to_txt_reranker", a.top_k),
+    }
     print(json.dumps(metrics, ensure_ascii=False, indent=2))
     return 0
 if __name__ == "__main__": raise SystemExit(main())

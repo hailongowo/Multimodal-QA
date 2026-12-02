@@ -15,7 +15,7 @@ Cần module `visual_bge`, backbone `BAAI/bge-m3`, trọng số `artifacts/model
 3. Encode câu hỏi cùng ảnh, tính tích vô hướng với toàn bộ chunks.
 4. Lấy top chunks, nhóm theo `(law_id, label_id)`, giữ shortlist điều luật theo score chunk lớn nhất và một số evidence mỗi điều.
 5. Cross-encoder chấm văn bản câu hỏi với từng evidence; score điều luật là score evidence lớn nhất. Ảnh chỉ tham gia dense stage.
-6. Chỉ xuất prediction reranked cuối, tối đa top-k cặp ID khác nhau/câu. Giữ thứ hạng đến max(10, top-k) để tính recall. Tập đánh giá phải có nhãn và không rỗng; nhãn không tham gia retrieval/rerank.
+6. Xuất prediction và metrics riêng cho dense và reranker, tổng cộng bốn file. Mỗi prediction giữ tối đa top-k cặp ID khác nhau/câu; mỗi stage giữ thứ hạng đến max(10, top-k) để tính recall. Tập đánh giá phải có nhãn và không rỗng; nhãn không tham gia retrieval/rerank.
 
 ## Cấu hình
 
@@ -44,14 +44,16 @@ Phần tử quá dài có thể vượt ngân sách chunk và bị tokenizer c�
 ## Artifact và đánh giá
 
 - `runs/structured_reranker/structured_index.npz`: candidates và embeddings tương ứng.
-- `outputs/predictions/structured_reranker_predictions.json`: kết quả reranked cuối theo schema chính thức.
-- `outputs/metrics/structured_reranker_metrics.json`: chỉ gồm `f2`, `recall_at_1`, `recall_at_5`, `recall_at_10`.
+- `outputs/predictions/structured_reranker_dense_predictions.json`: prediction dense top-k theo schema chính thức.
+- `outputs/predictions/structured_reranker_reranker_predictions.json`: prediction sau rerank top-k theo schema chính thức.
+- `outputs/metrics/structured_reranker_dense_metrics.json` và `outputs/metrics/structured_reranker_reranker_metrics.json`: metric riêng từng stage, chỉ gồm `f2`, `recall_at_1`, `recall_at_5`, `recall_at_10`.
 - `runs/structured_reranker/pipeline.log`: log full pipeline.
 
 Metric dùng eval_retrieval: so sánh tập cặp ID trên từng câu, lấy trung bình F2. Kết quả lịch sử nằm trong CHECKPOINT.md; tài liệu này không xác nhận lần chạy mới.
 
-F2 dùng prediction cuối (mặc định top 5). Recall@1/5/10 dùng thứ hạng reranked trước khi cắt prediction, loại trùng cặp ID và lấy trung bình recall theo câu; câu có nhãn rỗng được tính 0. Cache và log là artifact nội bộ, không phải kết quả cuối. Các file kết quả cũ không được tự xóa.
+Mỗi stage tính F2 trên prediction tương ứng (mặc định top 5). Recall@1/5/10 dùng thứ hạng của chính stage đó trước khi cắt prediction, loại trùng cặp ID và lấy trung bình recall theo câu; câu có nhãn rỗng được tính 0. Cache và log là artifact nội bộ, không phải kết quả cuối. Các file kết quả cũ không được tự xóa.
 
 
 Thư mục gốc kết quả chứa hai thư mục con: `predictions/` và `metrics/`; `--output-dir` (ở script có tham số này) chọn thư mục gốc, mặc định public test là `outputs/`.
+
 

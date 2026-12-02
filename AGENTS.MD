@@ -17,7 +17,7 @@
 - Mọi hướng giải quyết phải được chạy trên GPU nếu có thể.
 - Chỉ thực hiện **một hướng giải quyết bài toán tại một thời điểm**.
 - Chỉ sửa những file cần thiết cho hướng hiện tại.
-- Output duy nhất của mỗi hướng là 1 file JSON lưu tại `outputs/predictions/{hướng}_predictions.json` chứa prediction của hướng đó trên tập public_test, và 1 file JSON lưu tại `outputs/metrics/{hướng}_metrics.json` chứa đánh giá của hướng đó với metric F2, Recall@1, 5, 10.
+- Output duy nhất của mỗi hướng là 1 file JSON lưu tại `outputs/predictions/{hướng}_predictions.json` chứa prediction của hướng đó trên tập public_test, và 1 file JSON lưu tại `outputs/metrics/{hướng}_metrics.json` chứa đánh giá của hướng đó với metric F2, Recall@1, 5, 10. Riêng hướng có reranker phải xuất riêng cho cả hai stage `dense` và `reranker`: `outputs/predictions/{hướng}_{stage}_predictions.json` và `outputs/metrics/{hướng}_{stage}_metrics.json` (tổng cộng 4 file mỗi hướng).
 - Đối với mỗi hướng, hãy viết 1 file `README.md` trong folder code của hướng đó, mô tả toàn bộ về pipeline từ chuẩn bị dữ liệu cho đến đánh giá, kèm config và giải thích chúng, không cần hướng dẫn cách chạy.
 - Sau mỗi hướng, cập nhật `GUIDE.md` bằng lệnh PowerShell khớp code thực tế, `GUIDE.md` chỉ bao gồm các lệnh chạy full pipeline các hướng kèm với mô tả các param, các setting có thể chạy, và lệnh để track progress.
 - Sau khi viết code, dừng và liệt kê ngắn gọn các file đã thay đổi.
@@ -30,3 +30,4 @@
 - Chỉ chẩn đoán và sửa lỗi thuộc hướng hiện tại.
 - Sau khi sửa, dừng để người dùng kiểm thử lại.
 - Không triển khai thêm hướng khác trong lúc sửa lỗi.
+

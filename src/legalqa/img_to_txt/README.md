@@ -21,8 +21,8 @@ Mô tả corpus có `records`, liên kết bằng `record_id`, `article_key`, `d
 2. Chia theo dòng thành chunks với ngân sách token mềm, overlap theo số phần tử. Dòng quá dài có thể vượt ngân sách và bị tokenizer cắt khi encode.
 3. Encode bằng CLS của BGE-M3, chuẩn hóa L2 và lưu index. Query là câu hỏi cộng mô tả ảnh tương ứng; thiếu mô tả cho image_id thì dùng câu hỏi đơn thuần.
 4. Tính tích vô hướng query/chunks; lấy top chunks, nhóm theo cặp ID, chọn shortlist điều luật bằng score chunk lớn nhất và giữ evidence mỗi điều.
-5. Cross-encoder chấm query/evidence; score điều luật là score evidence lớn nhất. Giữ thứ hạng reranked tối đa max(10, top-k) cặp ID khác nhau; prediction cuối chỉ lấy top-k. Dense là stage nội bộ, không xuất file kết quả riêng.
-6. Yêu cầu tập câu hỏi có nhãn và không rỗng để xuất đủ hai file kết quả. Nhãn chỉ dùng đánh giá, không đưa vào query.
+5. Cross-encoder chấm query/evidence; score điều luật là score evidence lớn nhất. Giữ thứ hạng dense và reranker tối đa max(10, top-k) cặp ID khác nhau; mỗi stage xuất prediction top-k và metrics riêng.
+6. Yêu cầu tập câu hỏi có nhãn và không rỗng để xuất đủ bốn file kết quả. Nhãn chỉ dùng đánh giá, không đưa vào query.
 
 ## Cấu hình
 
@@ -51,14 +51,16 @@ Wrapper mặc định buộc xây lại index; `--reuse-index` cho phép cache n
 ## Artifact và đánh giá
 
 - `runs/img_to_txt/img_to_txt_index.npz`: embeddings, candidates và fingerprint.
-- `outputs/predictions/img_to_txt_predictions.json`: kết quả reranked cuối theo schema chính thức.
-- `outputs/metrics/img_to_txt_metrics.json`: chỉ gồm `f2`, `recall_at_1`, `recall_at_5`, `recall_at_10`.
+- `outputs/predictions/img_to_txt_dense_predictions.json`: prediction dense top-k theo schema chính thức.
+- `outputs/predictions/img_to_txt_reranker_predictions.json`: prediction sau rerank top-k theo schema chính thức.
+- `outputs/metrics/img_to_txt_dense_metrics.json` và `outputs/metrics/img_to_txt_reranker_metrics.json`: metric riêng từng stage, chỉ gồm `f2`, `recall_at_1`, `recall_at_5`, `recall_at_10`.
 - `runs/img_to_txt/pipeline.log`: log các stage và heartbeat.
 
 F2 so sánh tập cặp ID từng câu rồi lấy trung bình, ưu tiên recall. Metric lịch sử được tổng hợp trong CHECKPOINT.md; cập nhật README không tạo thêm kết quả đánh giá.
 
-F2 dùng prediction cuối (mặc định top 5). Recall@1/5/10 dùng thứ hạng reranked trước khi cắt prediction, loại trùng cặp ID và lấy trung bình recall theo câu; câu có nhãn rỗng được tính 0. Cache và log là artifact nội bộ, không phải kết quả cuối. Các file kết quả cũ không được tự xóa.
+Mỗi stage tính F2 trên prediction tương ứng (mặc định top 5). Recall@1/5/10 dùng thứ hạng của chính stage đó trước khi cắt prediction, loại trùng cặp ID và lấy trung bình recall theo câu; câu có nhãn rỗng được tính 0. Cache và log là artifact nội bộ, không phải kết quả cuối. Các file kết quả cũ không được tự xóa.
 
 
 Thư mục gốc kết quả chứa hai thư mục con: `predictions/` và `metrics/`; `--output-dir` (ở script có tham số này) chọn thư mục gốc, mặc định public test là `outputs/`.
+
 

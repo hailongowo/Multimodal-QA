@@ -1,6 +1,6 @@
-﻿# Full pipeline, tham số và theo dõi tiến độ
+# Full pipeline, tham số và theo dõi tiến độ
 
-Các lệnh chạy tại thư mục gốc project, dùng môi trường `.venv` đã chuẩn bị. Chọn một setting của một hướng mỗi lần. Mỗi full pipeline ghi hai file `outputs/predictions/{hướng}_predictions.json` và `outputs/metrics/{hướng}_metrics.json`, với tên hướng tương ứng `official_baseline`, `img_to_txt`, `structured_reranker`, `finetune_visual_bge`. Metrics gồm F2 và Recall@1/5/10; prediction lấy top 5, recall tính từ thứ hạng trước khi cắt top 5. Validation fine-tune lưu nội bộ tại `runs/finetune_visual_bge/validation/`. Lệnh track chạy trong PowerShell thứ hai sau khi pipeline tạo log.
+Các lệnh chạy tại thư mục gốc project, dùng môi trường `.venv` đã chuẩn bị. Chọn một setting của một hướng mỗi lần. Hướng không có reranker ghi hai file `outputs/predictions/{hướng}_predictions.json` và `outputs/metrics/{hướng}_metrics.json`, với tên hướng tương ứng `official_baseline`, `img_to_txt`, `structured_reranker`, `finetune_visual_bge`. Riêng `img_to_txt` và `structured_reranker` ghi bốn file: `outputs/predictions/{hướng}_dense_predictions.json`, `outputs/predictions/{hướng}_reranker_predictions.json`, `outputs/metrics/{hướng}_dense_metrics.json`, `outputs/metrics/{hướng}_reranker_metrics.json`. Mỗi stage có metrics riêng, gồm F2 và Recall@1/5/10; prediction lấy top 5, recall tính từ thứ hạng trước khi cắt top 5. Validation fine-tune lưu nội bộ tại `runs/finetune_visual_bge/validation/`. Lệnh track chạy trong PowerShell thứ hai sau khi pipeline tạo log.
 
 ```powershell
 Set-Location "C:\Users\long3\Documents\Multimodal QA"
@@ -193,3 +193,144 @@ Get-Content -Encoding UTF8 "data/finetune_visual_bge/manifest_rejected.json"
 Log pipeline được ghi nối tiếp qua các lần chạy; đọc từ dòng `BEGIN` gần nhất để theo dõi lần chạy hiện tại.
 
 
+
+
+## Tìm K cố định từ artifact trên validation
+
+Chọn một lệnh mỗi lần tại thư mục gốc. Chỉ inference validation, không train
+hoặc evaluate public test. Báo cáo: runs/find_optimal_k/{approach}_validation_k.json.
+
+```powershell
+.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/run_pipeline.py --approach official_baseline --device cuda 2>&1 | Tee-Object -FilePath find_optimal_k.log
+```
+
+```powershell
+.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/run_pipeline.py --approach structured_reranker --device cuda 2>&1 | Tee-Object -FilePath find_optimal_k.log
+```
+
+```powershell
+.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/run_pipeline.py --approach finetune_visual_bge --device cuda 2>&1 | Tee-Object -FilePath find_optimal_k.log
+```
+
+Image-to-text dùng mô tả train bên dưới để lấy các ảnh validation;
+file có schema_version "1.0", object descriptions. Nếu thiếu entry ảnh,
+dùng câu hỏi đơn thuần cho dense/reranker, giữ nguyên câu khi tìm K.
+
+```powershell
+.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/run_pipeline.py --approach img_to_txt --device cuda --validation-descriptions "data/img_to_txt/img_to_txt_train_descriptions.json" 2>&1 | Tee-Object -FilePath find_optimal_k.log
+```
+
+`--approach` bắt buộc chọn một hướng; dense/reranker chọn K riêng.
+`--device` mặc định cuda, hỗ trợ cpu khi không thể dùng GPU.
+`--manifest` mặc định data/finetune_visual_bge/manifest.json, dùng split validation
+hiện có. `--corpus` mặc định data/structured_corpus/structured_corpus.jsonl,
+phải khớp hash manifest ngoài baseline. `--images-dir` mặc định
+"data/train data/train_images". `--checkpoint` mặc định
+runs/finetune_visual_bge/best.pt, chỉ dùng fine-tune; có thể chọn last.pt nếu
+cùng manifest/split. `--validation-descriptions` bắt buộc cho image-to-text.
+Không có setting train/rebuild index. K chạy cố định 1..10, hòa điểm chọn K nhỏ hơn.
+
+Track ở PowerShell thứ hai sau khi tạo log:
+
+```powershell
+Get-Content -Encoding UTF8 "find_optimal_k.log" -Tail 50 -Wait
+```
+
+## Infer public test với K tối ưu đã lưu
+
+Chọn một hướng mỗi lần, yêu cầu đã có báo cáo validation tương ứng trong runs.
+
+```powershell
+.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/infer_optimal_k.py --approach official_baseline --device cuda 2>&1 | Tee-Object -FilePath infer_optimal_k.log
+```
+
+```powershell
+.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/infer_optimal_k.py --approach img_to_txt --device cuda 2>&1 | Tee-Object -FilePath infer_optimal_k.log
+```
+
+```powershell
+.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/infer_optimal_k.py --approach structured_reranker --device cuda 2>&1 | Tee-Object -FilePath infer_optimal_k.log
+```
+
+```powershell
+.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/infer_optimal_k.py --approach finetune_visual_bge --device cuda 2>&1 | Tee-Object -FilePath infer_optimal_k.log
+```
+
+`--approach` chọn một hướng. `--k-report` mặc định
+runs/find_optimal_k/{approach}_validation_k.json. Dùng best_k riêng mỗi stage,
+không chọn lại K. Manifest/corpus/checkpoint lấy theo báo cáo tuning;
+giữ nguyên checkpoint/index từ lúc tuning. `--device` mặc định cuda,
+cpu chỉ khi không thể dùng GPU. `--questions` mặc định
+"data/public_test data/vlsp_2025_public_test.json"; `--images-dir` mặc định
+"data/public_test data/public_test_images". `--test-descriptions` mặc định
+"data/img_to_txt/img_to_txt_test_descriptions.json", chỉ dùng image-to-text.
+Inference image-to-text dùng câu hỏi đơn thuần khi thiếu entry mô tả ảnh,
+giống pipeline gốc và bước tìm K; không cần thêm flag. Giữ mọi câu khi chấm
+F2/Recall; metrics ghi số lượng/danh sách fallback, skipped_question_count=0.
+Output ở outputs/predictions/{approach}_optimal_k_predictions.json và
+outputs/metrics/{approach}_optimal_k_metrics.json; hướng có reranker dùng
+{approach}_optimal_k_dense và {approach}_optimal_k_reranker.
+F2 chấm top K, Recall@1/5/10 chấm ranking trước cắt.
+
+Track ở PowerShell thứ hai sau khi tạo log:
+
+```powershell
+Get-Content -Encoding UTF8 "infer_optimal_k.log" -Tail 50 -Wait
+```
+
+## YOLO và truy hồi ảnh, văn bản
+
+Cài thêm Ultralytics trong môi trường dự án nếu chưa có.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install ultralytics
+```
+
+Full pipeline xây index từ structured corpus, chọn K và trọng số ảnh trên
+validation rồi đánh giá public test. Lần đầu cần tải checkpoint YOLO,
+DINOv2 và BGE-M3 nếu chưa có trong cache.
+
+```powershell
+.\.venv\Scripts\python.exe -u src/legalqa/yolo_dual_retrieval/run_pipeline.py --device cuda 2>&1 | Tee-Object -FilePath yolo_dual_retrieval.log
+```
+
+| Tham số | Mặc định | Setting |
+| --- | --- | --- |
+| `--device` | `cuda` | Dùng `cpu` khi không có GPU. |
+| `--weights` | `best.pt` từ Hugging Face | Chỉ định đường dẫn nếu đã có checkpoint YOLO. |
+| `--batch-size` | 8 | Giảm nếu thiếu VRAM khi embed. |
+| `--conf` | 0.25 | Ngưỡng confidence YOLO, trong khoảng (0, 1]. |
+| `--padding` | 0.08 | Tỷ lệ nới mỗi cạnh crop, trong khoảng [0, 1]. |
+| `--depth` | 50 | Số điều tối đa mỗi nhánh trước fusion, tối thiểu 10. |
+| `--sign-text-weight` | 0.25 | Trọng số truy vấn bổ sung theo tên biển, trong khoảng [0, 1]. Dùng 0 để chỉ truy vấn bằng câu hỏi gốc. |
+| `--class-names-vi` | `class_names_vi.json` cạnh script | File ánh xạ tên lớp YOLO sang tiếng Việt. |
+| `--manifest` | `data/finetune_visual_bge/manifest.json` | Manifest chứa split validation. |
+
+Theo dõi tiến độ trong PowerShell thứ hai.
+
+```powershell
+Get-Content -Encoding UTF8 "yolo_dual_retrieval.log" -Tail 50 -Wait
+```
+
+## Train data assisted img to txt
+
+Full pipeline đọc caption có sẵn của corpus, train và public test, tạo embedding BGE-M3, truy hồi điều luật và ví dụ train, trộn điểm rồi đánh giá public test.
+
+```powershell
+.\.venv\Scripts\python.exe -u src/legalqa/train_data_assisted_img_to_txt/run_pipeline.py --device cuda 2>&1 | Tee-Object -FilePath train_data_assisted_img_to_txt.log
+```
+
+| Tham số | Mặc định | Setting |
+| --- | --- | --- |
+| `--device` | `cuda` | Dùng `cpu` khi không thể dùng GPU. |
+| `--model` | `BAAI/bge-m3` | Dùng đường dẫn checkpoint BGE-M3 đã tải nếu có. |
+| `--batch-size` | `1` | Số văn bản mỗi lượt embedding. |
+| `--max-tokens` | `1024` | Giới hạn token của chunk và query. |
+| `--overlap-tokens` | `128` | Overlap thân điều giữa các chunk, nhỏ hơn `max-tokens - 2`. |
+| `--example-weight` | `0.6` | Trọng số nhánh ví dụ ở ngưỡng giữa, trong khoảng (0, 1). |
+
+Theo dõi tiến độ embedding và kết quả đánh giá trong PowerShell thứ hai.
+
+```powershell
+Get-Content -Encoding UTF8 "train_data_assisted_img_to_txt.log" -Tail 50 -Wait
+```

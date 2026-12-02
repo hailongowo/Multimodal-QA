@@ -146,9 +146,14 @@ def main(argv=None) -> int:
         )
         print(f"Reranked query {index}/{len(questions)}", flush=True)
 
+    dense = build_predictions(questions, dense_rankings, candidates, max(10, args.top_k))
     rankings = build_predictions(questions, reranked_rankings, candidates, max(10, args.top_k))
-    metrics = save_results(rankings, questions, rankings, args.output_dir,
-                           "structured_reranker", args.top_k)
+    metrics = {
+        "dense": save_results(dense, questions, dense, args.output_dir,
+                              "structured_reranker_dense", args.top_k),
+        "reranker": save_results(rankings, questions, rankings, args.output_dir,
+                                 "structured_reranker_reranker", args.top_k),
+    }
     print(json.dumps(metrics, ensure_ascii=False, indent=2))
     return 0
 
