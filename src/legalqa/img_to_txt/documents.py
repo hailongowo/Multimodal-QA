@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from typing import Iterator
 
+from legalqa.img_to_txt.captions import read_caption_rows
+
 
 DESCRIPTION_FIELDS = {"image_category", "summary", "items"}
 ITEM_FIELDS = {
@@ -31,7 +33,9 @@ def _required_string(value: object, field: str, context: str) -> str:
     return value
 
 
-def _paragraph_text(blocks: object) -> Iterator[str]:
+def _paragraph_text(
+    blocks: object, captions: dict[str, str] | None = None
+) -> Iterator[str]:
     if not isinstance(blocks, list):
         return
     for block in blocks:
@@ -49,7 +53,11 @@ def _paragraph_text(blocks: object) -> Iterator[str]:
             for cell in cells:
                 if not isinstance(cell, dict):
                     raise ValueError("table cells must contain objects")
-                yield from _paragraph_text(cell.get("blocks", []))
+                yield from _paragraph_text(cell.get("blocks", []), captions)
+        elif block_type == "figure" and captions is not None:
+            caption = captions.get(block.get("filename"))
+            if caption:
+                yield caption
 
 
 def flatten_description(description: dict[str, object]) -> str:
@@ -60,7 +68,7 @@ def flatten_description(description: dict[str, object]) -> str:
         raise ValueError(
             f"description fields must be exactly {sorted(DESCRIPTION_FIELDS)}"
         )
-    if description["image_category"] not in CATEGORIES:
+    if not isinstance(description["image_category"], str) or description["image_category"] not in CATEGORIES:
         raise ValueError("description image_category is not supported")
     if not isinstance(description["summary"], str) or not description["summary"].strip():
         raise ValueError("description summary must be a non-empty string")
@@ -107,11 +115,7 @@ def _load_articles(path: Path) -> list[dict[str, object]]:
     return articles
 
 
-def load_search_documents(
-    corpus_path: Path, descriptions_path: Path
-) -> list[SearchDocument]:
-    """Load one searchable document per structured-corpus article."""
-    articles = _load_articles(corpus_path)
+def _load_legacy_descriptions(articles, descriptions_path):
     known_keys = {str(article["article_key"]) for article in articles}
     identity_by_key = {
         str(article["article_key"]): (
@@ -160,6 +164,27 @@ def load_search_documents(
             descriptions_by_article[article_key].append(
                 flatten_description(record.get("description"))
             )
+    return descriptions_by_article
+
+
+def load_search_documents(
+    corpus_path: Path, descriptions_path: Path
+) -> list[SearchDocument]:
+    """Load one searchable document per structured-corpus article."""
+    articles = _load_articles(corpus_path)
+    captions = None
+    descriptions_by_article = {}
+    if descriptions_path.suffix.lower() == ".jsonl":
+        captions = {}
+        for row, description in read_caption_rows(descriptions_path):
+            filename = _required_string(row.get("filename"), "filename", str(descriptions_path))
+            try:
+                captions[filename] = flatten_description(description)
+            except ValueError:
+                continue
+        print(f"Loaded {len(captions)} corpus image captions from {descriptions_path}", flush=True)
+    else:
+        descriptions_by_article = _load_legacy_descriptions(articles, descriptions_path)
 
     documents: list[SearchDocument] = []
     document_indexes: dict[tuple[str, str], int] = {}
@@ -175,8 +200,8 @@ def load_search_documents(
             )
             if isinstance(value, str) and value.strip()
         ]
-        text_parts.extend(_paragraph_text(article.get("blocks", [])))
-        text_parts.extend(filter(None, descriptions_by_article[article_key]))
+        text_parts.extend(_paragraph_text(article.get("blocks", []), captions))
+        text_parts.extend(descriptions_by_article.get(article_key, ()))
         segment_text = "\n".join(text_parts)
         identity = (law_id, article_id)
         if identity in document_indexes:

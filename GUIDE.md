@@ -36,7 +36,7 @@ Get-Content -Encoding UTF8 "runs/official_baseline/pipeline.log" -Tail 50 -Wait
 .\.venv\Scripts\python.exe src/legalqa/img_to_txt/run_pipeline.py --device cuda
 ```
 
-Pipeline tạo structured corpus nếu thiếu, sau đó xây index, dense retrieval, rerank và evaluate public test. Cần có sẵn mô tả ảnh corpus và public test; pipeline không sinh mô tả ảnh.
+Pipeline tạo structured corpus nếu thiếu, sau đó xây index, dense retrieval, rerank và evaluate public test. Pipeline đọc caption có sẵn từ `data/img_to_txt/corpus_image_captioning_transformers/image_captions.jsonl` và `data/img_to_txt/query_image_captioning_public_test/image_captions.jsonl`. Log public test ghi số câu ghép được caption. Index lưu tại `runs/img_to_txt/caption_index/`.
 
 | Tham số | Mặc định | Tác dụng |
 | --- | --- | --- |
@@ -212,12 +212,10 @@ hoặc evaluate public test. Báo cáo: runs/find_optimal_k/{approach}_validatio
 .\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/run_pipeline.py --approach finetune_visual_bge --device cuda 2>&1 | Tee-Object -FilePath find_optimal_k.log
 ```
 
-Image-to-text dùng mô tả train bên dưới để lấy các ảnh validation;
-file có schema_version "1.0", object descriptions. Nếu thiếu entry ảnh,
-dùng câu hỏi đơn thuần cho dense/reranker, giữ nguyên câu khi tìm K.
+Image-to-text dùng lại index trong `runs/img_to_txt/caption_index/` và đọc caption validation mặc định từ `data/img_to_txt/query_image_captioning_train/image_captions.jsonl`. Chạy full pipeline image-to-text trước nếu thiếu index. Câu thiếu caption hợp lệ vẫn tham gia chọn K bằng văn bản câu hỏi.
 
 ```powershell
-.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/run_pipeline.py --approach img_to_txt --device cuda --validation-descriptions "data/img_to_txt/img_to_txt_train_descriptions.json" 2>&1 | Tee-Object -FilePath find_optimal_k.log
+.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/run_pipeline.py --approach img_to_txt --device cuda 2>&1 | Tee-Object -FilePath find_optimal_k.log
 ```
 
 `--approach` bắt buộc chọn một hướng; dense/reranker chọn K riêng.
@@ -227,7 +225,7 @@ hiện có. `--corpus` mặc định data/structured_corpus/structured_corpus.js
 phải khớp hash manifest ngoài baseline. `--images-dir` mặc định
 "data/train data/train_images". `--checkpoint` mặc định
 runs/finetune_visual_bge/best.pt, chỉ dùng fine-tune; có thể chọn last.pt nếu
-cùng manifest/split. `--validation-descriptions` bắt buộc cho image-to-text.
+cùng manifest/split. `--validation-descriptions` cho phép chọn file caption JSONL validation khác cho image-to-text.
 Không có setting train/rebuild index. K chạy cố định 1..10, hòa điểm chọn K nhỏ hơn.
 
 Track ở PowerShell thứ hai sau khi tạo log:
@@ -263,9 +261,9 @@ giữ nguyên checkpoint/index từ lúc tuning. `--device` mặc định cuda,
 cpu chỉ khi không thể dùng GPU. `--questions` mặc định
 "data/public_test data/vlsp_2025_public_test.json"; `--images-dir` mặc định
 "data/public_test data/public_test_images". `--test-descriptions` mặc định
-"data/img_to_txt/img_to_txt_test_descriptions.json", chỉ dùng image-to-text.
-Inference image-to-text dùng câu hỏi đơn thuần khi thiếu entry mô tả ảnh,
-giống pipeline gốc và bước tìm K; không cần thêm flag. Giữ mọi câu khi chấm
+"data/img_to_txt/query_image_captioning_public_test/image_captions.jsonl", chỉ dùng image-to-text.
+Image-to-text yêu cầu báo cáo K vừa chọn với index caption tương ứng.
+Inference dùng văn bản câu hỏi khi thiếu caption hợp lệ. Giữ mọi câu khi chấm
 F2/Recall; metrics ghi số lượng/danh sách fallback, skipped_question_count=0.
 Output ở outputs/predictions/{approach}_optimal_k_predictions.json và
 outputs/metrics/{approach}_optimal_k_metrics.json; hướng có reranker dùng

@@ -6,7 +6,7 @@
 kiểm tra đúng hướng, split validation và K nguyên trong 1..10 cho mỗi stage.
 Giữ manifest, corpus và đường dẫn checkpoint trong báo cáo tuning; kiểm tra
 hash manifest/corpus. File checkpoint/index cần giữ nguyên từ lúc tuning,
-vì báo cáo hiện chưa lưu hash các artifact này.
+vì báo cáo chỉ kiểm tra fingerprint nguồn và cấu hình của index image-to-text.
 
 Inference dùng lại `generate` của pipeline tuning, chỉ truyền id, image_id,
 question; nhãn public test chỉ dùng chấm điểm. Không tìm lại K trên public test.
@@ -17,14 +17,12 @@ ranking trước cắt. Không training hoặc rebuild index.
 Tham số: `--approach` bắt buộc; `--k-report` tùy chọn đường dẫn báo cáo;
 `--device` mặc định cuda (cpu khi không thể dùng GPU); `--questions`,
 `--images-dir` mặc định JSON và thư mục ảnh public test;
-`--test-descriptions` mặc định data/img_to_txt/img_to_txt_test_descriptions.json,
-chỉ dùng image-to-text. Cả validation tìm K và inference public test dùng
-`build_dense_query` gốc: có mô tả thì nối vào câu hỏi, thiếu thì chỉ dùng câu
-hỏi cho dense và reranker. Không skip câu hoặc lọc nhãn. Console ghi fallback;
+`--test-descriptions` mặc định `data/img_to_txt/query_image_captioning_public_test/image_captions.jsonl`,
+chỉ dùng image-to-text. Validation và public test cùng ghép theo query ID, đối chiếu tên ảnh và nội dung câu hỏi, rồi giữ các item có `is_relevant: true`. Câu thiếu caption hợp lệ dùng văn bản câu hỏi cho cả dense và reranker. Console ghi fallback;
 metrics inference ghi question_only_fallback_count/questions,
 missing_description_policy=question_only, evaluation_scope=all_input_questions,
 input_question_count, evaluated_question_count và optimal_k; skipped luôn là 0.
-File mô tả vẫn phải tồn tại và đúng schema; chỉ thiếu entry image_id mới fallback.
+Báo cáo K của image-to-text phải chứa fingerprint của index caption hiện tại.
 
 Output public test dùng tên `{approach}_optimal_k` trong outputs/predictions
 và outputs/metrics. Với reranker, tên có hậu tố `_dense` và `_reranker`.
@@ -33,8 +31,7 @@ Metrics chứa F2 và Recall@1/5/10; K áp dụng được in ra console.
 Người dùng đã chạy và xác nhận inference cả bốn hướng; image-to-text xác nhận
 ngày 22/11/2026 sau sửa question-only, đánh giá đủ 100 câu. Agent chỉ đọc kết quả đã lưu.
 
-Trạng thái: bản question-only đã chạy và hoàn thành theo xác nhận người dùng.
-Các kết quả dưới đây dùng đủ 100 câu public test cho cả bốn hướng.
+Các kết quả lịch sử dưới đây dùng đủ 100 câu public test cho cả bốn hướng. Kết quả image-to-text trong bảng dùng nguồn mô tả ảnh trước khi chuyển sang caption JSONL.
 
 ## Kết quả đã lưu
 
@@ -72,7 +69,7 @@ Thiếu 10 điều luật duy nhất thì báo lỗi.
 | Hướng | Dùng lại | Tính lại |
 | --- | --- | --- |
 | official_baseline | artifacts/official_baseline/law_id.npy và law_embedding.npy, Visualized_m3.pth | Query embeddings |
-| img_to_txt | runs/img_to_txt/img_to_txt_index.npz và mô tả corpus | Query embeddings, reranking |
+| img_to_txt | runs/img_to_txt/caption_index/img_to_txt_index.npz và caption JSONL corpus | Query embeddings, reranking |
 | structured_reranker | runs/structured_reranker/structured_index.npz, Visualized_m3.pth | Query embeddings, reranking |
 | finetune_visual_bge | runs/finetune_visual_bge/best.pt, manifest candidates, Visualized_m3.pth | Corpus embeddings một lần, query embeddings |
 
@@ -97,11 +94,7 @@ của baseline cũ, nên F2 tại K=5 không nhất thiết trùng kết quả c
 - `--corpus`: mặc định data/structured_corpus/structured_corpus.jsonl.
 - `--images-dir`: mặc định data/train data/train_images.
 - `--checkpoint`: mặc định runs/finetune_visual_bge/best.pt, chỉ dùng fine-tune.
-- `--validation-descriptions`: bắt buộc cho image-to-text, schema_version "1.0"
-  với object descriptions ánh xạ image_id sang mô tả theo loader hiện có.
-  Tạo mô tả chỉ từ ảnh, không dùng nhãn. Thiếu entry ảnh thì dùng câu hỏi đơn
-  thuần theo pipeline gốc, giữ câu trong validation. File mô tả public test
-  không thay thế file train/validation này; không tự sinh mô tả.
+- `--validation-descriptions` mặc định `data/img_to_txt/query_image_captioning_train/image_captions.jsonl` cho image-to-text. Chỉ các câu thuộc split validation trong manifest tham gia chọn K.
 
 Chỉ ghi báo cáo tuning nội bộ runs/find_optimal_k/{approach}_validation_k.json:
 F2 cho mười K, best_k/best_f2 mỗi stage, validation IDs, hash manifest và config.

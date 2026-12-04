@@ -11,6 +11,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
 
+from legalqa.img_to_txt.captions import CAPTION_INDEX_DIR, CORPUS_CAPTIONS, TRAIN_CAPTIONS
+
 
 def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
@@ -73,7 +75,7 @@ def release():
         torch.cuda.empty_cache()
 
 
-def generate(args, manifest, questions):
+def generate(args, manifest, questions, *, query_captions=None):
     import numpy as np
     import torch
     from legalqa.structured_reranker.pipeline import (
@@ -119,23 +121,22 @@ def generate(args, manifest, questions):
         return {"final": rows}
     if args.approach == "img_to_txt":
         from legalqa.img_to_txt.pipeline import build_index_fingerprint, load_description_index
-        from legalqa.img_to_txt.evaluation import load_test_descriptions, build_dense_query
+        from legalqa.img_to_txt.evaluation import build_dense_query, load_query_captions
         from legalqa.img_to_txt.encoder import BGEM3TextEncoder
-        if args.validation_descriptions is None:
-            raise ValueError("img_to_txt requires --validation-descriptions for train/validation images")
-        descriptions = load_test_descriptions(args.validation_descriptions)
-        missing = [q["image_id"] for q in questions if q["image_id"] not in descriptions]
-        if missing:
-            print(f"Question-only fallback: {len(missing)} questions without image descriptions; "
-                  f"image IDs={sorted(set(missing))}", flush=True)
         fingerprint = build_index_fingerprint("BAAI/bge-m3", 512, 1, [
-            args.corpus, ROOT / "data/img_to_txt/image_descriptions.json"])
-        cached = load_description_index(ROOT / "runs/img_to_txt", fingerprint)
+            args.corpus, CORPUS_CAPTIONS])
+        expected_fingerprint = getattr(args, "caption_index_fingerprint", None)
+        if expected_fingerprint is not None and expected_fingerprint != fingerprint:
+            raise ValueError("Image-to-text corpus/captions changed since K selection; select K again")
+        cached = load_description_index(CAPTION_INDEX_DIR, fingerprint)
         if cached is None:
-            raise ValueError("Missing/incompatible image-to-text index; no automatic rebuild")
+            raise ValueError(f"Missing/incompatible index in {CAPTION_INDEX_DIR}; run img_to_txt/run_pipeline.py first")
+        args.caption_index_fingerprint = fingerprint
+        if query_captions is None:
+            query_captions = load_query_captions(args.validation_descriptions, questions)
         candidates, embeddings = cached
         encoder = BGEM3TextEncoder.load(device=args.device)
-        queries = [build_dense_query(q, descriptions) for q in questions]
+        queries = [build_dense_query(q, query_captions, description_key="id") for q in questions]
         scores = []
         for i, query in enumerate(queries, 1):
             print(f"Dense query {i}/{len(questions)}", flush=True)
@@ -173,7 +174,8 @@ def main():
     parser.add_argument("--corpus", type=Path, default=ROOT / "data/structured_corpus/structured_corpus.jsonl")
     parser.add_argument("--images-dir", type=Path, default=ROOT / "data/train data/train_images")
     parser.add_argument("--checkpoint", type=Path, default=ROOT / "runs/finetune_visual_bge/best.pt")
-    parser.add_argument("--validation-descriptions", type=Path)
+    parser.add_argument("--validation-descriptions", type=Path, default=TRAIN_CAPTIONS,
+                        help="Image-to-text JSONL captions for train/validation questions")
     args = parser.parse_args()
     manifest = read_json(args.manifest)
     if args.approach != "official_baseline" and sha256(args.corpus) != manifest["sources"]["corpus_sha256"]:

@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from legalqa.find_optimal_k.run_pipeline import generate, read_json, sha256
 from legalqa.evaluation.results import save_results
+from legalqa.img_to_txt.captions import PUBLIC_TEST_CAPTIONS
 
 
 def main():
@@ -25,7 +26,7 @@ def main():
     parser.add_argument("--images-dir", type=Path,
                         default=ROOT / "data/public_test data/public_test_images")
     parser.add_argument("--test-descriptions", type=Path,
-                        default=ROOT / "data/img_to_txt/img_to_txt_test_descriptions.json")
+                        default=PUBLIC_TEST_CAPTIONS, help="Image-to-text public-test caption JSONL")
     args = parser.parse_args()
     report_path = args.k_report or ROOT / "runs/find_optimal_k" / f"{args.approach}_validation_k.json"
     report = read_json(report_path)
@@ -44,6 +45,9 @@ def main():
 
     # Keep the manifest, corpus and fine-tuned checkpoint selected during tuning.
     config = report["config"]
+    fingerprint = config.get("caption_index_fingerprint")
+    if args.approach == "img_to_txt" and not fingerprint:
+        raise ValueError("K report predates the caption index; run K selection for img_to_txt again")
     manifest_path = Path(report["manifest"])
     if sha256(manifest_path) != report["manifest_sha256"]:
         raise ValueError("Manifest changed since K selection")
@@ -72,24 +76,25 @@ def main():
         raise ValueError("Evaluation IDs overlap training manifest")
     input_question_count = len(truth)
     fallback_questions = []
+    query_captions = None
     if args.approach == "img_to_txt":
-        from legalqa.img_to_txt.evaluation import load_test_descriptions
-        descriptions = load_test_descriptions(args.test_descriptions)
+        from legalqa.img_to_txt.evaluation import load_query_captions
+        query_captions = load_query_captions(args.test_descriptions, truth)
         fallback_questions = [{"id": q["id"], "image_id": q["image_id"],
                                "reason": "missing_image_description"}
-                              for q in truth if q["image_id"] not in descriptions]
+                              for q in truth if q["id"] not in query_captions]
         for row in fallback_questions:
             print(f"QUESTION-ONLY {row['id']} ({row['image_id']}): missing image description", flush=True)
     questions = [{key: q[key] for key in ("id", "image_id", "question")} for q in truth]
     inference_args = argparse.Namespace(
         approach=args.approach, device=args.device, images_dir=args.images_dir,
         corpus=corpus, checkpoint=Path(config["checkpoint"]),
-        validation_descriptions=args.test_descriptions,
+        caption_index_fingerprint=fingerprint,
     )
     print(f"Fixed K from {report_path}: {cutoffs}", flush=True)
     print(f"Public test: evaluating {len(questions)}/{input_question_count} questions; "
           f"question_only_fallback={len(fallback_questions)}", flush=True)
-    rankings = generate(inference_args, manifest, questions)
+    rankings = generate(inference_args, manifest, questions, query_captions=query_captions)
     if set(rankings) != expected:
         raise ValueError("Inference stages differ from K report")
     # Validate all stages before writing any result files.

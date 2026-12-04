@@ -26,6 +26,10 @@ nhận kết quả. Đã thêm mở rộng truy vấn BGE-M3 theo tên biển ti
 caption JSONL có sẵn và fusion theo ngưỡng cosine. Output mang tiền tố
 `train_data_assisted_img_to_txt`. Chờ người dùng chạy và xác nhận kết quả.
 
+## In progress — Image-to-text với caption mới
+
+Pipeline `img_to_txt` đã chuyển sang đọc caption JSONL. Người dùng báo F2 public test tại K=5 là 0.23306115 cho dense và 0.14263523 cho reranker. Đã cập nhật luồng chọn K để dùng index caption mới và caption JSONL của validation. Chờ người dùng chạy và xác nhận kết quả optimal K. Các điểm Image-to-text bên dưới phản ánh lần đánh giá trước khi đổi nguồn caption.
+
 ## Các hướng đã hoàn thành
 
 ### Find optimal K — Đã hoàn thành theo xác nhận người dùng

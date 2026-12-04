@@ -41,10 +41,10 @@ def load_description_index(output_dir: Path, expected_fingerprint: str):
         raise ValueError("candidate and embedding counts differ")
     return candidates, embeddings
 
-def prepare_dense_stage(questions, descriptions, candidate_embeddings, encoder):
+def prepare_dense_stage(questions, descriptions, candidate_embeddings, encoder, *, description_key="image_id"):
     queries, scores = [], []
     for question in questions:
-        query = build_dense_query(question, descriptions)
+        query = build_dense_query(question, descriptions, description_key=description_key)
         queries.append(query)
         scores.append(encoder.score_query(query, candidate_embeddings))
     return queries, scores
