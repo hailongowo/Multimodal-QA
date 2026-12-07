@@ -332,3 +332,26 @@ Theo dõi tiến độ embedding và kết quả đánh giá trong PowerShell th
 ```powershell
 Get-Content -Encoding UTF8 "train_data_assisted_img_to_txt.log" -Tail 50 -Wait
 ```
+
+## Train data assisted txt
+
+Full pipeline dùng văn bản trong structured corpus và trường `question` của tập train và public test. Pipeline tạo embedding, trộn điểm truy hồi từ corpus và ví dụ train, rồi đánh giá public test.
+
+```powershell
+.\.venv\Scripts\python.exe -u src/legalqa/train_data_assisted_txt/run_pipeline.py --device cuda 2>&1 | Tee-Object -FilePath train_data_assisted_txt.log
+```
+
+| Tham số | Mặc định | Setting |
+| --- | --- | --- |
+| `--device` | `cuda` | Dùng `cpu` khi không thể dùng GPU. |
+| `--model` | `BAAI/bge-m3` | Có thể chỉ định đường dẫn checkpoint BGE-M3 đã tải. |
+| `--batch-size` | 1 | Số văn bản mỗi lượt forward, tối thiểu 1. |
+| `--max-tokens` | 1024 | Giới hạn token của chunk và câu hỏi, tối đa 8192. |
+| `--overlap-tokens` | 128 | Số token thân điều lặp giữa các chunk, từ 0 đến dưới `max-tokens - 2`. |
+| `--example-weight` | 0.6 | Trọng số nhánh ví dụ ở khoảng giữa và khi tập ứng viên ngưỡng cao rỗng, trong khoảng (0, 1). |
+
+Theo dõi tiến độ embedding và kết quả đánh giá trong PowerShell thứ hai.
+
+```powershell
+Get-Content -Encoding UTF8 "train_data_assisted_txt.log" -Tail 50 -Wait
+```
