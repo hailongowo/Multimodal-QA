@@ -6,7 +6,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from legalqa.baselines.official.pipeline import make_embedding, retrieval
+from subtask1.baselines.official.pipeline import make_embedding, retrieval
 
 LAW_PATH = ROOT / "data/baselines/official/vlsp2025_law.json"
 LAW_IMAGE_DIR = ROOT / "data/law_db/images.fld"

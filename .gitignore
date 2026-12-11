@@ -45,7 +45,7 @@ Thumbs.db
 *.onnx
 
 # Local datasets and generated experiment artifacts
-data/
+/data/
 artifacts/
 runs/
 reports/
@@ -61,3 +61,5 @@ dist/
 
 tests
 docs
+/venv1/
+/venv2/

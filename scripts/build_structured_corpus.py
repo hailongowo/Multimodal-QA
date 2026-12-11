@@ -9,7 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from legalqa.preprocess.preprocess import main
+from subtask1.preprocess.preprocess import main
 
 
 if __name__ == "__main__":

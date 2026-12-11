@@ -60,7 +60,7 @@ def _validate_config(config: TrainingConfig) -> None:
 
 def _create_run_logger(output_dir: Path) -> logging.Logger:
     output_dir.mkdir(parents=True, exist_ok=True)
-    logger = logging.getLogger(f"legalqa.finetune_visual_bge.train.{id(output_dir)}")
+    logger = logging.getLogger(f"subtask1.finetune_visual_bge.train.{id(output_dir)}")
     logger.setLevel(logging.INFO)
     logger.propagate = False
     for handler in logger.handlers[:]:

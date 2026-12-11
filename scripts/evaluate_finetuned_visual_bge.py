@@ -8,9 +8,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from legalqa.evaluation.results import save_results
-from legalqa.finetune_visual_bge.evaluation import build_predictions, score_queries, select_questions
-from legalqa.finetune_visual_bge.model import load_visualized_bge
+from subtask1.evaluation.results import save_results
+from subtask1.finetune_visual_bge.evaluation import build_predictions, score_queries, select_questions
+from subtask1.finetune_visual_bge.model import load_visualized_bge
 
 
 def main(argv=None):

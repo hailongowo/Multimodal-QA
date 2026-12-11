@@ -7,7 +7,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from legalqa.finetune_visual_bge.trainer import TrainingConfig, train
+from subtask1.finetune_visual_bge.trainer import TrainingConfig, train
 
 
 def main(argv=None):

@@ -11,11 +11,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
 
-from legalqa.evaluation.results import save_results
-from legalqa.img_to_txt.documents import _load_articles
-from legalqa.img_to_txt.encoder import BGEM3TextEncoder
-from legalqa.preprocess import preprocess
-from legalqa.train_data_assisted_img_to_txt.run_pipeline import corpus_chunks, rank_articles
+from subtask1.evaluation.results import save_results
+from subtask1.img_to_txt.documents import _load_articles
+from subtask1.img_to_txt.encoder import BGEM3TextEncoder
+from subtask1.preprocess import preprocess
+from subtask1.train_data_assisted_img_to_txt.run_pipeline import corpus_chunks, rank_articles
 
 
 def main():

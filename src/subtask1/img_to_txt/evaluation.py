@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from legalqa.evaluation.metrics import eval_retrieval
-from legalqa.img_to_txt.captions import read_caption_rows
-from legalqa.img_to_txt.documents import flatten_description
+from subtask1.evaluation.metrics import eval_retrieval
+from subtask1.img_to_txt.captions import read_caption_rows
+from subtask1.img_to_txt.documents import flatten_description
 
 
 def build_query(

@@ -9,11 +9,11 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from legalqa.finetune_visual_bge.artifacts import write_json_atomic
-from legalqa.finetune_visual_bge.corpus import build_candidate_units, read_structured_corpus
-from legalqa.finetune_visual_bge.labels import apply_aliases, resolve_label
-from legalqa.finetune_visual_bge.model import ensure_visual_bge_available
-from legalqa.finetune_visual_bge.prepare import filter_training_questions
+from subtask1.finetune_visual_bge.artifacts import write_json_atomic
+from subtask1.finetune_visual_bge.corpus import build_candidate_units, read_structured_corpus
+from subtask1.finetune_visual_bge.labels import apply_aliases, resolve_label
+from subtask1.finetune_visual_bge.model import ensure_visual_bge_available
+from subtask1.finetune_visual_bge.prepare import filter_training_questions
 
 
 def main():
@@ -34,7 +34,7 @@ def main():
     missing_dependencies = [name for name in dependencies if importlib.util.find_spec(name) is None]
     if missing_dependencies:
         raise RuntimeError("Missing modules: " + ", ".join(missing_dependencies)
-                           + ". Install requirements.txt using this Python interpreter first.")
+                           + ". Install requirements1.txt using this Python interpreter first.")
 
     candidates = build_candidate_units(read_structured_corpus(ROOT / required[2]))
     if args.aliases.exists():

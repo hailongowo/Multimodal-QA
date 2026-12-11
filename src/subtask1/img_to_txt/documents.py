@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Iterator
 
-from legalqa.img_to_txt.captions import read_caption_rows
+from subtask1.img_to_txt.captions import read_caption_rows
 
 
 DESCRIPTION_FIELDS = {"image_category", "summary", "items"}

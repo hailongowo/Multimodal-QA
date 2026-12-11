@@ -11,7 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
 
-from legalqa.img_to_txt.captions import CAPTION_INDEX_DIR, CORPUS_CAPTIONS, TRAIN_CAPTIONS
+from subtask1.img_to_txt.captions import CAPTION_INDEX_DIR, CORPUS_CAPTIONS, TRAIN_CAPTIONS
 
 
 def read_json(path):
@@ -48,7 +48,7 @@ def validation_data(manifest):
 
 
 def sweep(rankings, truth):
-    from legalqa.evaluation.metrics import eval_retrieval
+    from subtask1.evaluation.metrics import eval_retrieval
     if [q["id"] for q in rankings] != [q["id"] for q in truth]:
         raise ValueError("Ranking IDs/order differ from validation")
     unique = []
@@ -78,7 +78,7 @@ def release():
 def generate(args, manifest, questions, *, query_captions=None):
     import numpy as np
     import torch
-    from legalqa.structured_reranker.pipeline import (
+    from subtask1.structured_reranker.pipeline import (
         CrossEncoderReranker, VisualizedBGERetriever, build_predictions,
         load_index, rerank_articles, select_article_evidence,
     )
@@ -89,8 +89,8 @@ def generate(args, manifest, questions, *, query_captions=None):
             if not (images / f"{q['image_id']}.jpg").is_file():
                 raise FileNotFoundError(images / f"{q['image_id']}.jpg")
     if args.approach == "finetune_visual_bge":
-        from legalqa.finetune_visual_bge.model import load_visualized_bge
-        from legalqa.finetune_visual_bge.evaluation import build_predictions as predict
+        from subtask1.finetune_visual_bge.model import load_visualized_bge
+        from subtask1.finetune_visual_bge.evaluation import build_predictions as predict
         adapter = load_visualized_bge("BAAI/bge-m3", weights, args.device)
         state = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
         adapter.load_state_dict(state["model"])
@@ -104,8 +104,8 @@ def generate(args, manifest, questions, *, query_captions=None):
             rows.extend(predict([q], vector @ embeddings.T, manifest["candidates"], 10))
         return {"final": rows}
     if args.approach == "official_baseline":
-        from legalqa.baselines.official.model import load_model
-        from legalqa.baselines.official.retrieval import retrieve_articles
+        from subtask1.baselines.official.model import load_model
+        from subtask1.baselines.official.retrieval import retrieve_articles
         directory = ROOT / "artifacts/official_baseline"
         embeddings = np.load(directory / "law_embedding.npy", allow_pickle=False)
         ids = np.load(directory / "law_id.npy", allow_pickle=False)
@@ -120,9 +120,9 @@ def generate(args, manifest, questions, *, query_captions=None):
             rows.append({**q, "relevant_articles": refs})
         return {"final": rows}
     if args.approach == "img_to_txt":
-        from legalqa.img_to_txt.pipeline import build_index_fingerprint, load_description_index
-        from legalqa.img_to_txt.evaluation import build_dense_query, load_query_captions
-        from legalqa.img_to_txt.encoder import BGEM3TextEncoder
+        from subtask1.img_to_txt.pipeline import build_index_fingerprint, load_description_index
+        from subtask1.img_to_txt.evaluation import build_dense_query, load_query_captions
+        from subtask1.img_to_txt.encoder import BGEM3TextEncoder
         fingerprint = build_index_fingerprint("BAAI/bge-m3", 512, 1, [
             args.corpus, CORPUS_CAPTIONS])
         expected_fingerprint = getattr(args, "caption_index_fingerprint", None)

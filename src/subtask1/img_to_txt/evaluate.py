@@ -3,14 +3,14 @@ from __future__ import annotations
 import argparse, gc, json, sys
 from pathlib import Path
 if __package__ in (None, ""): sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from legalqa.data.loaders import read_json
-from legalqa.evaluation.results import save_results
-from legalqa.img_to_txt.captions import CAPTION_INDEX_DIR, CORPUS_CAPTIONS, PUBLIC_TEST_CAPTIONS
-from legalqa.img_to_txt.chunks import load_description_chunks
-from legalqa.img_to_txt.encoder import BGEM3TextEncoder
-from legalqa.img_to_txt.evaluation import load_query_captions, load_test_descriptions
-from legalqa.img_to_txt.pipeline import build_index_fingerprint, load_description_index, prepare_dense_stage, rerank_dense_stage, save_description_index
-from legalqa.structured_reranker.pipeline import CrossEncoderReranker
+from subtask1.data.loaders import read_json
+from subtask1.evaluation.results import save_results
+from subtask1.img_to_txt.captions import CAPTION_INDEX_DIR, CORPUS_CAPTIONS, PUBLIC_TEST_CAPTIONS
+from subtask1.img_to_txt.chunks import load_description_chunks
+from subtask1.img_to_txt.encoder import BGEM3TextEncoder
+from subtask1.img_to_txt.evaluation import load_query_captions, load_test_descriptions
+from subtask1.img_to_txt.pipeline import build_index_fingerprint, load_description_index, prepare_dense_stage, rerank_dense_stage, save_description_index
+from subtask1.structured_reranker.pipeline import CrossEncoderReranker
 ROOT = Path(__file__).resolve().parents[3]
 
 def build_parser():

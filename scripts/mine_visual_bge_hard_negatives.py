@@ -8,9 +8,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from legalqa.finetune_visual_bge.artifacts import fingerprint_json, write_json_atomic
-from legalqa.finetune_visual_bge.mining import mine_hard_negatives
-from legalqa.finetune_visual_bge.model import load_visualized_bge
+from subtask1.finetune_visual_bge.artifacts import fingerprint_json, write_json_atomic
+from subtask1.finetune_visual_bge.mining import mine_hard_negatives
+from subtask1.finetune_visual_bge.model import load_visualized_bge
 
 
 def main(argv=None):

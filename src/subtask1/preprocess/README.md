@@ -24,7 +24,7 @@ Các con số trên mô tả **hai file bạn cung cấp**, không phải các d
 ```text
 Multimodal QA/
 ├── scripts/build_structured_corpus.py
-├── src/legalqa/preprocess/
+├── src/subtask1/preprocess/
 │   ├── preprocess.py            # Pipeline chính (input → output)
 │   ├── blocks.py                # Tách text thành paragraph / figure / table
 │   ├── tables.py                # Parse HTML table → cells + grid
@@ -208,7 +208,7 @@ Tại thư mục gốc của project:
 
 ```bash
 # 1. Cài dependency
-python -m pip install -r requirements.txt
+python -m pip install -r requirements1.txt
 
 # 2. Chạy pipeline
 python scripts/build_structured_corpus.py

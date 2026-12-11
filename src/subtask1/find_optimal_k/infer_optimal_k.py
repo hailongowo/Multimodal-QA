@@ -9,9 +9,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
 
-from legalqa.find_optimal_k.run_pipeline import generate, read_json, sha256
-from legalqa.evaluation.results import save_results
-from legalqa.img_to_txt.captions import PUBLIC_TEST_CAPTIONS
+from subtask1.find_optimal_k.run_pipeline import generate, read_json, sha256
+from subtask1.evaluation.results import save_results
+from subtask1.img_to_txt.captions import PUBLIC_TEST_CAPTIONS
 
 
 def main():
@@ -78,7 +78,7 @@ def main():
     fallback_questions = []
     query_captions = None
     if args.approach == "img_to_txt":
-        from legalqa.img_to_txt.evaluation import load_query_captions
+        from subtask1.img_to_txt.evaluation import load_query_captions
         query_captions = load_query_captions(args.test_descriptions, truth)
         fallback_questions = [{"id": q["id"], "image_id": q["image_id"],
                                "reason": "missing_image_description"}

@@ -84,7 +84,7 @@ def main():
             stages.append(("Build structured corpus", py + ["scripts/build_structured_corpus.py"]))
         rebuild = [] if args.reuse_index else ["--rebuild-index"]
         stages.append(("Build index, dense retrieval, rerank and evaluate public test",
-                       py + ["src/legalqa/img_to_txt/evaluate.py", "--device", args.device] + rebuild))
+                       py + ["src/subtask1/img_to_txt/evaluate.py", "--device", args.device] + rebuild))
         report(f"BEGIN {APPROACH}; python={sys.executable}")
         try:
             for index, (title, command) in enumerate(stages, 1):

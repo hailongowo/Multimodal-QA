@@ -15,10 +15,10 @@ from tqdm import tqdm
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
 
-from legalqa.evaluation.results import save_results
-from legalqa.find_optimal_k.run_pipeline import validation_data
-from legalqa.finetune_visual_bge.corpus import build_candidate_units, read_structured_corpus
-from legalqa.img_to_txt.encoder import BGEM3TextEncoder
+from subtask1.evaluation.results import save_results
+from subtask1.find_optimal_k.run_pipeline import validation_data
+from subtask1.finetune_visual_bge.corpus import build_candidate_units, read_structured_corpus
+from subtask1.img_to_txt.encoder import BGEM3TextEncoder
 
 
 def read_json(path):

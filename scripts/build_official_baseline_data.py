@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from legalqa.baselines.official.preprocess import build_processed_law_file
+from subtask1.baselines.official.preprocess import build_processed_law_file
 
 
 DEFAULT_INPUT = ROOT / "data" / "law_db" / "vlsp2025_law.json"

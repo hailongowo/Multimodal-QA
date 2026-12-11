@@ -1,6 +1,6 @@
 # Full pipeline, tham số và theo dõi tiến độ
 
-Các lệnh chạy tại thư mục gốc project, dùng môi trường `.venv` đã chuẩn bị. Chọn một setting của một hướng mỗi lần. Hướng không có reranker ghi hai file `outputs/predictions/{hướng}_predictions.json` và `outputs/metrics/{hướng}_metrics.json`, với tên hướng tương ứng `official_baseline`, `img_to_txt`, `structured_reranker`, `finetune_visual_bge`. Riêng `img_to_txt` và `structured_reranker` ghi bốn file: `outputs/predictions/{hướng}_dense_predictions.json`, `outputs/predictions/{hướng}_reranker_predictions.json`, `outputs/metrics/{hướng}_dense_metrics.json`, `outputs/metrics/{hướng}_reranker_metrics.json`. Mỗi stage có metrics riêng, gồm F2 và Recall@1/5/10; prediction lấy top 5, recall tính từ thứ hạng trước khi cắt top 5. Validation fine-tune lưu nội bộ tại `runs/finetune_visual_bge/validation/`. Lệnh track chạy trong PowerShell thứ hai sau khi pipeline tạo log.
+Các lệnh chạy tại thư mục gốc project, dùng `venv1` cho Subtask 1 và `venv2` cho Subtask 2. Chọn một setting của một hướng mỗi lần. Hướng không có reranker ghi hai file `outputs/predictions/{hướng}_predictions.json` và `outputs/metrics/{hướng}_metrics.json`, với tên hướng tương ứng `official_baseline`, `img_to_txt`, `structured_reranker`, `finetune_visual_bge`. Riêng `img_to_txt` và `structured_reranker` ghi bốn file: `outputs/predictions/{hướng}_dense_predictions.json`, `outputs/predictions/{hướng}_reranker_predictions.json`, `outputs/metrics/{hướng}_dense_metrics.json`, `outputs/metrics/{hướng}_reranker_metrics.json`. Mỗi stage có metrics riêng, gồm F2 và Recall@1/5/10; prediction lấy top 5, recall tính từ thứ hạng trước khi cắt top 5. Validation fine-tune lưu nội bộ tại `runs/finetune_visual_bge/validation/`. Lệnh track chạy trong PowerShell thứ hai sau khi pipeline tạo log.
 
 ```powershell
 Set-Location "C:\Users\long3\Documents\Multimodal QA"
@@ -8,12 +8,68 @@ Set-Location "C:\Users\long3\Documents\Multimodal QA"
 
 GPU là setting mặc định cho các lệnh full pipeline bên dưới: dùng `--device cuda` theo yêu cầu trong `AGENTS.md`. Chỉ chọn CPU khi không thể dùng GPU. Với baseline và dense Visualized-BGE của structured reranker, model tự chọn CUDA khi `torch.cuda.is_available()` trả về `True`, ngược lại tự dùng CPU; tham số wrapper không ép CUDA cho hai phần này. Các bước chuẩn bị dữ liệu và tính metric vẫn dùng CPU theo implementation hiện tại.
 
+## Môi trường Python 3.13
+
+Cài mỗi bộ dependency trong môi trường của subtask tương ứng. Các lệnh dưới đây chọn PyTorch CUDA 13.2.
+
+```powershell
+py -3.13 -m venv venv1
+py -3.13 -m venv venv2
+.\venv1\Scripts\python.exe -m pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cu132
+.\venv2\Scripts\python.exe -m pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cu132
+.\venv1\Scripts\python.exe -m pip install -r requirements1.txt
+.\venv2\Scripts\python.exe -m pip install -r requirements2.txt
+```
+
+## Subtask 2 — Baseline Vintern-3B-beta
+
+Full pipeline đọc ảnh và câu hỏi public test, suy luận rồi tính Accuracy. Lần đầu tải checkpoint và mã mô hình từ Hugging Face nếu cache trống.
+
+```powershell
+.\venv2\Scripts\python.exe -u src/subtask2/baselines/official/run_pipeline.py --device cuda 2>&1 | Tee-Object -FilePath subtask2_official_baseline.log
+```
+
+Nếu không dùng được GPU, đổi `--device cuda` thành `--device cpu` trong lệnh trên.
+
+| Tham số | Mặc định | Setting |
+| --- | --- | --- |
+| `--device` | `cuda` | GPU dùng BF16 nếu hỗ trợ và FP16 nếu không. CPU dùng FP32. |
+| `--model` | `5CD-AI/Vintern-3B-beta` | Có thể dùng đường dẫn checkpoint cục bộ. |
+| `--max-tiles` | `12` | Từ 1 đến 12 ô trước thumbnail. Dùng `--max-tiles 6` để giảm token ảnh khi cần giảm VRAM. |
+
+Kết quả ghi vào `outputs/predictions/subtask2_official_baseline_predictions.json` và `outputs/metrics/subtask2_official_baseline_metrics.json`. Theo dõi số câu trong PowerShell thứ hai sau khi file log xuất hiện.
+
+```powershell
+Get-Content "subtask2_official_baseline.log" -Tail 50 -Wait
+```
+
+## Subtask 2 — Vintern-3B-beta với điều luật tham chiếu chuẩn
+
+Full pipeline tra `relevant_articles` chuẩn của public test trong structured corpus, thêm nội dung điều luật vào prompt rồi suy luận và tính Accuracy.
+
+```powershell
+.\venv2\Scripts\python.exe -u -m src.subtask2.oracle_context.run_pipeline --device cuda 2>&1 | Tee-Object -FilePath subtask2_oracle_context.log
+```
+
+| Tham số | Mặc định | Setting |
+| --- | --- | --- |
+| `--device` | `cuda` | Dùng `cpu` khi không thể dùng GPU. |
+| `--model` | `5CD-AI/Vintern-3B-beta` | Có thể chỉ định checkpoint cục bộ. |
+| `--max-tiles` | `12` | Từ 1 đến 12 ô ảnh trước thumbnail. Dùng `--max-tiles 6` để giảm token ảnh. |
+| `--context-tokens` | `2048` | Ngân sách token cho các đoạn điều luật mỗi câu. Dùng `--context-tokens 1024` để giảm độ dài phần luật. |
+
+Kết quả ghi vào `outputs/predictions/subtask2_oracle_context_predictions.json` và `outputs/metrics/subtask2_oracle_context_metrics.json`. Log ghi độ phủ ngữ cảnh, tham chiếu chưa tra được và tiến độ theo câu.
+
+```powershell
+Get-Content -Encoding UTF8 "subtask2_oracle_context.log" -Tail 50 -Wait
+```
+
 ## Official baseline — Visualized-BGE
 
 ### Chạy full pipeline — GPU mặc định
 
 ```powershell
-.\.venv\Scripts\python.exe src/legalqa/baselines/official/run_pipeline.py --device cuda
+.\venv1\Scripts\python.exe src/subtask1/baselines/official/run_pipeline.py --device cuda
 ```
 
 Setting hiện tại: chuẩn bị corpus baseline, tạo embedding, retrieval và evaluate public test. Wrapper nhận `--device`, `--reuse-index`, `--rebuild-corpus`, `--batch-size`, `--accumulation-steps`, `--epochs`, `--max-train-samples` nhưng không sử dụng các giá trị này để thay đổi pipeline baseline. `--device cuda` trong lệnh thể hiện setting GPU mặc định; Visualized-BGE thực tế tự chọn CUDA nếu khả dụng, nên tham số này không bảo đảm model đã chạy GPU.
@@ -33,7 +89,7 @@ Get-Content -Encoding UTF8 "runs/official_baseline/pipeline.log" -Tail 50 -Wait
 ### Chạy full pipeline — CUDA, xây lại index
 
 ```powershell
-.\.venv\Scripts\python.exe src/legalqa/img_to_txt/run_pipeline.py --device cuda
+.\venv1\Scripts\python.exe src/subtask1/img_to_txt/run_pipeline.py --device cuda
 ```
 
 Pipeline tạo structured corpus nếu thiếu, sau đó xây index, dense retrieval, rerank và evaluate public test. Pipeline đọc caption có sẵn từ `data/img_to_txt/corpus_image_captioning_transformers/image_captions.jsonl` và `data/img_to_txt/query_image_captioning_public_test/image_captions.jsonl`. Log public test ghi số câu ghép được caption. Index lưu tại `runs/img_to_txt/caption_index/`.
@@ -49,19 +105,19 @@ Các tham số `--batch-size`, `--accumulation-steps`, `--epochs`, `--max-train-
 ### Setting CPU — chỉ khi không thể dùng GPU
 
 ```powershell
-.\.venv\Scripts\python.exe src/legalqa/img_to_txt/run_pipeline.py --device cpu
+.\venv1\Scripts\python.exe src/subtask1/img_to_txt/run_pipeline.py --device cpu
 ```
 
 ### Setting dùng lại index
 
 ```powershell
-.\.venv\Scripts\python.exe src/legalqa/img_to_txt/run_pipeline.py --device cuda --reuse-index
+.\venv1\Scripts\python.exe src/subtask1/img_to_txt/run_pipeline.py --device cuda --reuse-index
 ```
 
 ### Setting tạo lại corpus và index
 
 ```powershell
-.\.venv\Scripts\python.exe src/legalqa/img_to_txt/run_pipeline.py --device cuda --rebuild-corpus
+.\venv1\Scripts\python.exe src/subtask1/img_to_txt/run_pipeline.py --device cuda --rebuild-corpus
 ```
 
 ### Track progress
@@ -75,7 +131,7 @@ Get-Content -Encoding UTF8 "runs/img_to_txt/pipeline.log" -Tail 50 -Wait
 ### Chạy full pipeline — CUDA, xây lại index
 
 ```powershell
-.\.venv\Scripts\python.exe src/legalqa/structured_reranker/run_pipeline.py --device cuda
+.\venv1\Scripts\python.exe src/subtask1/structured_reranker/run_pipeline.py --device cuda
 ```
 
 Pipeline tạo structured corpus nếu thiếu, sau đó xây index, dense retrieval, rerank và evaluate public test.
@@ -91,19 +147,19 @@ Các tham số `--batch-size`, `--accumulation-steps`, `--epochs`, `--max-train-
 ### Setting reranker dùng CPU — chỉ khi không thể dùng GPU
 
 ```powershell
-.\.venv\Scripts\python.exe src/legalqa/structured_reranker/run_pipeline.py --device cpu
+.\venv1\Scripts\python.exe src/subtask1/structured_reranker/run_pipeline.py --device cpu
 ```
 
 ### Setting dùng lại index
 
 ```powershell
-.\.venv\Scripts\python.exe src/legalqa/structured_reranker/run_pipeline.py --device cuda --reuse-index
+.\venv1\Scripts\python.exe src/subtask1/structured_reranker/run_pipeline.py --device cuda --reuse-index
 ```
 
 ### Setting tạo lại corpus và index
 
 ```powershell
-.\.venv\Scripts\python.exe src/legalqa/structured_reranker/run_pipeline.py --device cuda --rebuild-corpus
+.\venv1\Scripts\python.exe src/subtask1/structured_reranker/run_pipeline.py --device cuda --rebuild-corpus
 ```
 
 ### Track progress
@@ -117,7 +173,7 @@ Get-Content -Encoding UTF8 "runs/structured_reranker/pipeline.log" -Tail 50 -Wai
 ### Chạy full pipeline — CUDA, cấu hình giảm VRAM, toàn bộ split train
 
 ```powershell
-.\.venv\Scripts\python.exe src/legalqa/finetune_visual_bge/run_pipeline.py --device cuda --batch-size 1 --accumulation-steps 16 --hard-negative-count 1 --query-max-length 256 --document-max-length 512 --precision fp16 --gradient-checkpointing --epochs 5 --max-train-samples 0
+.\venv1\Scripts\python.exe src/subtask1/finetune_visual_bge/run_pipeline.py --device cuda --batch-size 1 --accumulation-steps 16 --hard-negative-count 1 --query-max-length 256 --document-max-length 512 --precision fp16 --gradient-checkpointing --epochs 5 --max-train-samples 0
 ```
 
 Pipeline dùng structured corpus, kiểm tra đầu vào và chuẩn bị alias, tạo manifest/split, mine hard negatives, train, evaluate validation và evaluate public test. Mỗi lần chạy tạo lại manifest, negatives và train từ đầu; wrapper không có resume. Cấu hình giảm VRAM chưa được kiểm thử trên GPU 8 GB; full fine-tuning vẫn có thể OOM ở backward hoặc AdamW.
@@ -142,7 +198,7 @@ Các tham số token, precision và checkpointing trên chỉ áp dụng trainin
 ### Setting giới hạn 100 query train, 1 epoch
 
 ```powershell
-.\.venv\Scripts\python.exe src/legalqa/finetune_visual_bge/run_pipeline.py --device cuda --batch-size 1 --accumulation-steps 16 --hard-negative-count 1 --query-max-length 256 --document-max-length 512 --precision fp16 --gradient-checkpointing --epochs 1 --max-train-samples 100
+.\venv1\Scripts\python.exe src/subtask1/finetune_visual_bge/run_pipeline.py --device cuda --batch-size 1 --accumulation-steps 16 --hard-negative-count 1 --query-max-length 256 --document-max-length 512 --precision fp16 --gradient-checkpointing --epochs 1 --max-train-samples 100
 ```
 
 Lệnh vẫn chạy full pipeline, gồm mining và evaluate validation/public test.
@@ -150,7 +206,7 @@ Lệnh vẫn chạy full pipeline, gồm mining và evaluate validation/public t
 ### Setting giảm token document xuống 256
 
 ```powershell
-.\.venv\Scripts\python.exe src/legalqa/finetune_visual_bge/run_pipeline.py --device cuda --document-max-length 256 --epochs 1 --max-train-samples 100
+.\venv1\Scripts\python.exe src/subtask1/finetune_visual_bge/run_pipeline.py --device cuda --document-max-length 256 --epochs 1 --max-train-samples 100
 ```
 
 Các tham số không ghi dùng mặc định trong bảng. Giảm token có thể mất nội dung điều luật.
@@ -158,7 +214,7 @@ Các tham số không ghi dùng mặc định trong bảng. Giảm token có th�
 ### Setting tạo lại corpus hoặc chỉ định alias
 
 ```powershell
-.\.venv\Scripts\python.exe src/legalqa/finetune_visual_bge/run_pipeline.py --device cuda --rebuild-corpus --aliases "data/finetune_visual_bge/label_aliases.json"
+.\venv1\Scripts\python.exe src/subtask1/finetune_visual_bge/run_pipeline.py --device cuda --rebuild-corpus --aliases "data/finetune_visual_bge/label_aliases.json"
 ```
 
 ### Track progress
@@ -201,21 +257,21 @@ Chọn một lệnh mỗi lần tại thư mục gốc. Chỉ inference validati
 hoặc evaluate public test. Báo cáo: runs/find_optimal_k/{approach}_validation_k.json.
 
 ```powershell
-.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/run_pipeline.py --approach official_baseline --device cuda 2>&1 | Tee-Object -FilePath find_optimal_k.log
+.\venv1\Scripts\python.exe -u src/subtask1/find_optimal_k/run_pipeline.py --approach official_baseline --device cuda 2>&1 | Tee-Object -FilePath find_optimal_k.log
 ```
 
 ```powershell
-.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/run_pipeline.py --approach structured_reranker --device cuda 2>&1 | Tee-Object -FilePath find_optimal_k.log
+.\venv1\Scripts\python.exe -u src/subtask1/find_optimal_k/run_pipeline.py --approach structured_reranker --device cuda 2>&1 | Tee-Object -FilePath find_optimal_k.log
 ```
 
 ```powershell
-.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/run_pipeline.py --approach finetune_visual_bge --device cuda 2>&1 | Tee-Object -FilePath find_optimal_k.log
+.\venv1\Scripts\python.exe -u src/subtask1/find_optimal_k/run_pipeline.py --approach finetune_visual_bge --device cuda 2>&1 | Tee-Object -FilePath find_optimal_k.log
 ```
 
 Image-to-text dùng lại index trong `runs/img_to_txt/caption_index/` và đọc caption validation mặc định từ `data/img_to_txt/query_image_captioning_train/image_captions.jsonl`. Chạy full pipeline image-to-text trước nếu thiếu index. Câu thiếu caption hợp lệ vẫn tham gia chọn K bằng văn bản câu hỏi.
 
 ```powershell
-.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/run_pipeline.py --approach img_to_txt --device cuda 2>&1 | Tee-Object -FilePath find_optimal_k.log
+.\venv1\Scripts\python.exe -u src/subtask1/find_optimal_k/run_pipeline.py --approach img_to_txt --device cuda 2>&1 | Tee-Object -FilePath find_optimal_k.log
 ```
 
 `--approach` bắt buộc chọn một hướng; dense/reranker chọn K riêng.
@@ -239,19 +295,19 @@ Get-Content -Encoding UTF8 "find_optimal_k.log" -Tail 50 -Wait
 Chọn một hướng mỗi lần, yêu cầu đã có báo cáo validation tương ứng trong runs.
 
 ```powershell
-.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/infer_optimal_k.py --approach official_baseline --device cuda 2>&1 | Tee-Object -FilePath infer_optimal_k.log
+.\venv1\Scripts\python.exe -u src/subtask1/find_optimal_k/infer_optimal_k.py --approach official_baseline --device cuda 2>&1 | Tee-Object -FilePath infer_optimal_k.log
 ```
 
 ```powershell
-.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/infer_optimal_k.py --approach img_to_txt --device cuda 2>&1 | Tee-Object -FilePath infer_optimal_k.log
+.\venv1\Scripts\python.exe -u src/subtask1/find_optimal_k/infer_optimal_k.py --approach img_to_txt --device cuda 2>&1 | Tee-Object -FilePath infer_optimal_k.log
 ```
 
 ```powershell
-.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/infer_optimal_k.py --approach structured_reranker --device cuda 2>&1 | Tee-Object -FilePath infer_optimal_k.log
+.\venv1\Scripts\python.exe -u src/subtask1/find_optimal_k/infer_optimal_k.py --approach structured_reranker --device cuda 2>&1 | Tee-Object -FilePath infer_optimal_k.log
 ```
 
 ```powershell
-.\.venv\Scripts\python.exe -u src/legalqa/find_optimal_k/infer_optimal_k.py --approach finetune_visual_bge --device cuda 2>&1 | Tee-Object -FilePath infer_optimal_k.log
+.\venv1\Scripts\python.exe -u src/subtask1/find_optimal_k/infer_optimal_k.py --approach finetune_visual_bge --device cuda 2>&1 | Tee-Object -FilePath infer_optimal_k.log
 ```
 
 `--approach` chọn một hướng. `--k-report` mặc định
@@ -281,7 +337,7 @@ Get-Content -Encoding UTF8 "infer_optimal_k.log" -Tail 50 -Wait
 Cài thêm Ultralytics trong môi trường dự án nếu chưa có.
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install ultralytics
+.\venv1\Scripts\python.exe -m pip install ultralytics
 ```
 
 Full pipeline xây index từ structured corpus, chọn K và trọng số ảnh trên
@@ -289,7 +345,7 @@ validation rồi đánh giá public test. Lần đầu cần tải checkpoint YO
 DINOv2 và BGE-M3 nếu chưa có trong cache.
 
 ```powershell
-.\.venv\Scripts\python.exe -u src/legalqa/yolo_dual_retrieval/run_pipeline.py --device cuda 2>&1 | Tee-Object -FilePath yolo_dual_retrieval.log
+.\venv1\Scripts\python.exe -u src/subtask1/yolo_dual_retrieval/run_pipeline.py --device cuda 2>&1 | Tee-Object -FilePath yolo_dual_retrieval.log
 ```
 
 | Tham số | Mặc định | Setting |
@@ -315,7 +371,7 @@ Get-Content -Encoding UTF8 "yolo_dual_retrieval.log" -Tail 50 -Wait
 Full pipeline đọc caption có sẵn của corpus, train và public test, tạo embedding BGE-M3, truy hồi điều luật và ví dụ train, trộn điểm rồi đánh giá public test.
 
 ```powershell
-.\.venv\Scripts\python.exe -u src/legalqa/train_data_assisted_img_to_txt/run_pipeline.py --device cuda 2>&1 | Tee-Object -FilePath train_data_assisted_img_to_txt.log
+.\venv1\Scripts\python.exe -u src/subtask1/train_data_assisted_img_to_txt/run_pipeline.py --device cuda 2>&1 | Tee-Object -FilePath train_data_assisted_img_to_txt.log
 ```
 
 | Tham số | Mặc định | Setting |
@@ -338,7 +394,7 @@ Get-Content -Encoding UTF8 "train_data_assisted_img_to_txt.log" -Tail 50 -Wait
 Full pipeline dùng văn bản trong structured corpus và trường `question` của tập train và public test. Pipeline tạo embedding, trộn điểm truy hồi từ corpus và ví dụ train, rồi đánh giá public test.
 
 ```powershell
-.\.venv\Scripts\python.exe -u src/legalqa/train_data_assisted_txt/run_pipeline.py --device cuda 2>&1 | Tee-Object -FilePath train_data_assisted_txt.log
+.\venv1\Scripts\python.exe -u src/subtask1/train_data_assisted_txt/run_pipeline.py --device cuda 2>&1 | Tee-Object -FilePath train_data_assisted_txt.log
 ```
 
 | Tham số | Mặc định | Setting |

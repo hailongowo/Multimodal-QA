@@ -13,9 +13,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from legalqa.data.loaders import read_json
-from legalqa.evaluation.results import save_results
-from legalqa.structured_reranker.pipeline import (
+from subtask1.data.loaders import read_json
+from subtask1.evaluation.results import save_results
+from subtask1.structured_reranker.pipeline import (
     CrossEncoderReranker,
     INDEX_FILE,
     VisualizedBGERetriever,
